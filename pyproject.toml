@@ -17,6 +17,10 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = []
+keywords = ["glob", "include", "exclude", "file-selection"]
+
+[project.scripts]
+glob-audit = "glob_audit._cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13"]

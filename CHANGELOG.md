@@ -5,3 +5,6 @@ This project follows [Semantic Versioning](https://semver.org). Before 1.0, mino
 ## 0.1.0 - unreleased
 
 - Initial release.
+  - `matches` and `audit` with a small documented glob dialect.
+  - Per-file attribution, per-rule counts, unmatched rules and overlaps.
+  - `glob-audit` command with `--fail-on-unmatched`.
