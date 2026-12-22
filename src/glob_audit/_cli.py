@@ -1,9 +1,11 @@
 """The ``glob-audit`` command."""
 
 import argparse
+import os
 import sys
 from collections.abc import Sequence
-from typing import NoReturn
+from contextlib import suppress
+from typing import NoReturn, TextIO
 
 from ._audit import audit
 
@@ -34,8 +36,35 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _discard(stream: TextIO) -> None:
+    # Whatever is still buffered would fail again at interpreter exit, turning the
+    # status into 120, so point the descriptor at the null device.
+    with suppress(Exception):
+        os.dup2(os.open(os.devnull, os.O_WRONLY), stream.fileno())
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the command and return its exit status."""
+    try:
+        try:
+            return _run(argv)
+        finally:
+            # --help and usage errors leave through SystemExit with text still buffered.
+            for stream in (sys.stdout, sys.stderr):
+                if stream is not None:
+                    stream.flush()
+    except Exception as exc:
+        # An uncaught exception would exit 1, which means "unmatched rules".
+        _discard(sys.stdout)
+        try:
+            # Only the type: the message could repeat an input value.
+            print(f"glob-audit: error: {type(exc).__name__}", file=sys.stderr, flush=True)
+        except Exception:
+            _discard(sys.stderr)
+        return 2
+
+
+def _run(argv: Sequence[str] | None) -> int:
     args = _parser().parse_args(argv)
     try:
         report = audit(args.root, args.include, args.exclude)

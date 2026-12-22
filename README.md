@@ -44,8 +44,9 @@ them. Put `ROOT` before `--include`/`--exclude`, which take all following non-op
 and may be repeated. A pattern that starts with `-` must be written as `--include=-name`.
 
 Exit status: `0` success; `1` `--fail-on-unmatched` is set and some rule matched no file; `2`
-usage error, invalid pattern, missing or non-directory root, or entry limit exceeded. Unreadable
-directories are listed in `errors` and do not change the exit status.
+usage error, invalid pattern, missing or non-directory root, entry limit exceeded, output that
+cannot be written (for example a broken pipe) or an internal error. Unreadable directories are
+listed in `errors` and do not change the exit status.
 
 ## Dialect
 

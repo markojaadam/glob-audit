@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import subprocess
 import sys
 from dataclasses import FrozenInstanceError
 from pathlib import Path
@@ -9,6 +10,7 @@ from typing import Any
 import pytest
 
 from glob_audit import RuleStats, audit, matches
+from glob_audit._cli import main
 
 README = Path(__file__).resolve().parent.parent / "README.md"
 
@@ -129,3 +131,75 @@ def test_undecodable_name_is_a_flagged_repr(tmp_path: Path) -> None:
     text = report.to_json()
     text.encode("utf-8")
     assert json.loads(text)["files"][0]["path"] == {"repr": True, "value": "'bad\\udcff'"}
+
+
+_CLI = [sys.executable, "-c", "import sys; from glob_audit._cli import main; sys.exit(main())"]
+
+
+@pytest.mark.parametrize("files", [1, 2000])  # below and above the stdout buffer size
+@pytest.mark.parametrize("include", ["**", "nothing"])
+def test_cli_broken_pipe_exits_2(tmp_path: Path, files: int, include: str) -> None:
+    for index in range(files):
+        (tmp_path / f"private-value{index}").touch()
+    read, write = os.pipe()
+    os.close(read)
+    try:
+        done = subprocess.run(
+            [*_CLI, str(tmp_path), "--include", include, "--fail-on-unmatched"],
+            stdout=write,
+            stderr=subprocess.PIPE,
+        )
+    finally:
+        os.close(write)
+    assert done.returncode == 2
+    assert b"Traceback" not in done.stderr and b"Exception ignored" not in done.stderr
+    assert b"private-value" not in done.stderr
+
+
+@pytest.mark.parametrize(
+    "args", [[".", "--include", "**"], ["missing", "--include", "**"], ["--bad"], ["--help"]]
+)
+def test_cli_both_streams_broken_exits_2(tmp_path: Path, args: list[str]) -> None:
+    read, write = os.pipe()
+    os.close(read)
+    try:
+        done = subprocess.run([*_CLI, *args], stdout=write, stderr=write, cwd=tmp_path)
+    finally:
+        os.close(write)
+    assert done.returncode == 2
+
+
+def test_cli_help_to_broken_pipe_exits_2() -> None:
+    read, write = os.pipe()
+    os.close(read)
+    try:
+        done = subprocess.run([*_CLI, "--help"], stdout=write, stderr=subprocess.PIPE)
+    finally:
+        os.close(write)
+    assert done.returncode == 2
+    assert b"Exception ignored" not in done.stderr
+
+
+@pytest.mark.skipif(os.name != "posix", reason="needs preexec_fn")
+def test_cli_closed_stdout_exits_2(tmp_path: Path) -> None:
+    done = subprocess.run(
+        [*_CLI, str(tmp_path), "--include", "**"],
+        stderr=subprocess.PIPE,
+        preexec_fn=lambda: os.close(1),
+    )
+    assert done.returncode == 2
+    assert b"Traceback" not in done.stderr
+
+
+def test_cli_internal_error_exits_2(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*args: object) -> None:
+        raise RuntimeError("private-value")
+
+    monkeypatch.setattr("glob_audit._cli.audit", broken)
+    monkeypatch.setattr("glob_audit._cli._discard", lambda stream: None)
+    assert main([str(tmp_path), "--include", "**"]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == "glob-audit: error: RuntimeError\n"
