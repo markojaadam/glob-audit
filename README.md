@@ -2,8 +2,6 @@
 
 Explain include and exclude glob rules against a directory tree.
 
-Status: pre-release.
-
 It answers "why was this file (not) selected?" for include/exclude configuration: which rules
 matched each file, which rules matched nothing, and where include and exclude rules overlap.
 
