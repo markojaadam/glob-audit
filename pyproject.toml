@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "glob-audit"
-version = "0.1.1"
+version = "0.1.2"
 description = "Explain include and exclude glob rules against a directory tree."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -18,6 +18,11 @@ classifiers = [
 ]
 dependencies = []
 keywords = ["glob", "include", "exclude", "file-selection"]
+
+[project.urls]
+Repository = "https://github.com/markojaadam/glob-audit"
+Issues = "https://github.com/markojaadam/glob-audit/issues"
+Changelog = "https://github.com/markojaadam/glob-audit/blob/main/CHANGELOG.md"
 
 [project.scripts]
 glob-audit = "glob_audit._cli:main"
